@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { Player, PLAYER_STATUSES, type PlayerStatus, type Video, type Volume } from 'yt-cast-receiver';
@@ -19,12 +19,14 @@ const COMMAND_TIMEOUT_MS = 10_000;
 const AUTO_LAUNCH_FIREFOX = process.env.AUTO_LAUNCH_FIREFOX !== 'false';
 const FIREFOX_BIN = process.env.FIREFOX_BIN || 'firefox';
 const EXTENSION_CONNECT_WAIT_MS = 15_000;
+const LAUNCH_COOLDOWN_MS = 20_000;
 
 export class FirefoxPlayer extends Player {
   private clients = new Set<WebSocket>();
   private pending = new Map<string, PendingCommand>();
   private clientWaiters: Array<() => void> = [];
   private launchingFirefox = false;
+  private lastLaunchAttemptAt = 0;
 
   // Cached playback state reported by Firefox
   private currentVideoId: string | null = null;
@@ -64,29 +66,20 @@ export class FirefoxPlayer extends Player {
     });
   }
 
-  private isFirefoxRunning(): boolean {
-    try {
-      execFileSync('pgrep', ['-x', FIREFOX_BIN], { stdio: 'ignore' });
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   private async ensureFirefoxConnected(): Promise<boolean> {
     if (this.hasConnectedExtension()) return true;
     if (!AUTO_LAUNCH_FIREFOX) return false;
 
-    if (this.isFirefoxRunning()) {
-      console.warn(
-        `[FirefoxPlayer] "${FIREFOX_BIN}" is already running, but the extension is not connected. ` +
-          'If you loaded it as a temporary add-on, reload it in about:debugging (or install it permanently).'
-      );
-      return false;
-    }
-
+    const now = Date.now();
     if (!this.launchingFirefox) {
+      if (now - this.lastLaunchAttemptAt < LAUNCH_COOLDOWN_MS) {
+        console.warn(
+          `[FirefoxPlayer] Skipping "${FIREFOX_BIN}" launch (cooldown active; make sure the extension is enabled in Firefox).`
+        );
+        return false;
+      }
       this.launchingFirefox = true;
+      this.lastLaunchAttemptAt = now;
       console.log(`[FirefoxPlayer] No Firefox extension connected; launching "${FIREFOX_BIN}"...`);
       try {
         const child = spawn(FIREFOX_BIN, [], {
