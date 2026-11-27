@@ -15,7 +15,7 @@ interface PendingCommand {
   timer: ReturnType<typeof setTimeout>;
 }
 
-const COMMAND_TIMEOUT_MS = 10_000;
+const COMMAND_TIMEOUT_MS = 25_000;
 const AUTO_LAUNCH_FIREFOX = process.env.AUTO_LAUNCH_FIREFOX !== 'false';
 const FIREFOX_BIN = process.env.FIREFOX_BIN || 'firefox';
 const EXTENSION_CONNECT_WAIT_MS = 15_000;
@@ -168,10 +168,14 @@ export class FirefoxPlayer extends Player {
       return;
     }
 
-    // Propagate manual user interactions (mouse/keyboard in Firefox) or newly loaded video duration back to phone
+    // Propagate manual user interactions, newly loaded duration, or a playing state that
+    // recovered after a cold-start timeout back to the phone.
     const durationJustLoaded = prevDuration === 0 && this.cachedDuration > 0;
-    if (msg.external || durationJustLoaded) {
-      const mappedStatus = msg.external ? this.mapStatus(msg.status) : undefined;
+    const recoveredPlaying =
+      msg.status === 'playing' && this.status !== PLAYER_STATUSES.PLAYING;
+    if (msg.external || durationJustLoaded || recoveredPlaying) {
+      const mappedStatus =
+        msg.external || recoveredPlaying ? this.mapStatus(msg.status) : undefined;
       try {
         await this.notifyExternalStateChange(mappedStatus);
       } catch (err) {
@@ -237,7 +241,17 @@ export class FirefoxPlayer extends Player {
     console.log(`[FirefoxPlayer] play video=${video.id} position=${position}s`);
     this.currentVideoId = video.id;
     this.cachedPosition = position;
-    return this.sendCommand({ action: 'play', videoId: video.id, position });
+    const ok = await this.sendCommand({ action: 'play', videoId: video.id, position });
+    if (ok) return true;
+
+    // On a cold Firefox launch, the new YouTube tab's content script may still be
+    // initializing when the first play command arrives. Retry once after a short delay.
+    if (this.hasConnectedExtension()) {
+      console.log('[FirefoxPlayer] Retrying play after content script warm-up...');
+      await new Promise((r) => setTimeout(r, 2500));
+      return this.sendCommand({ action: 'play', videoId: video.id, position });
+    }
+    return false;
   }
 
   protected async doPause(): Promise<boolean> {

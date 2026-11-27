@@ -161,13 +161,13 @@ function waitForTabComplete(tabId, timeoutMs) {
   });
 }
 
-async function sendToTabWithRetry(tabId, message, retries = 5) {
+async function sendToTabWithRetry(tabId, message, retries = 20) {
   for (let i = 0; i < retries; i++) {
     try {
       return await browser.tabs.sendMessage(tabId, message);
     } catch (err) {
       if (i === retries - 1) throw err;
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 400));
     }
   }
 }
