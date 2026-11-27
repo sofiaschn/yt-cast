@@ -314,6 +314,60 @@
     }
   }
 
+  function isPlayerFullscreen() {
+    const fsEl = document.fullscreenElement;
+    if (!fsEl) return false;
+    return fsEl.id === 'movie_player' || fsEl.classList.contains('html5-video-player');
+  }
+
+  // Ensure clicking the fullscreen button, double-clicking the video, or pressing 'f'
+  // cleanly exits fullscreen when #movie_player was fullscreened directly.
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!isPlayerFullscreen()) return;
+      const target = e.target;
+      if (target && typeof target.closest === 'function' && target.closest('.ytp-fullscreen-button')) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        document.exitFullscreen().catch(() => {});
+      }
+    },
+    true
+  );
+
+  document.addEventListener(
+    'dblclick',
+    (e) => {
+      if (!isPlayerFullscreen()) return;
+      const target = e.target;
+      if (target && typeof target.closest === 'function' && target.closest('.ytp-chrome-bottom')) {
+        return;
+      }
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      document.exitFullscreen().catch(() => {});
+    },
+    true
+  );
+
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (!isPlayerFullscreen()) return;
+      if (e.key !== 'f' && e.key !== 'F') return;
+      if (e.ctrlKey || e.altKey || e.metaKey) return;
+      const tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) {
+        return;
+      }
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      document.exitFullscreen().catch(() => {});
+    },
+    true
+  );
+
   async function tryAutoFullscreen(mode) {
     if (mode === 'off') return;
 
@@ -322,41 +376,20 @@
       return;
     }
 
-    // mode === 'player': retry while the player initializes.
-    // 1. Try YouTube's native player.toggleFullscreen() (keeps YouTube UI & double-click exit in sync)
-    // 2. Try clicking .ytp-fullscreen-button
-    // 3. Try requestFullscreen() on ytd-app (the element YouTube fullscreens natively)
+    // mode === 'player': fullscreen #movie_player directly so the video + controls fill
+    // the entire screen (not the surrounding YouTube page).
     for (let attempt = 0; attempt < 6; attempt++) {
       if (document.fullscreenElement) {
         return;
       }
 
-      const player = getMoviePlayer();
-      if (player && typeof player.toggleFullscreen === 'function') {
-        try {
-          player.toggleFullscreen();
-          await new Promise((r) => setTimeout(r, 250));
-          if (document.fullscreenElement) {
-            return;
-          }
-        } catch {
-          // try next method
-        }
-      }
+      const playerEl =
+        document.querySelector('#movie_player') ||
+        document.querySelector('.html5-video-player');
 
-      const fsBtn = document.querySelector('.ytp-fullscreen-button');
-      if (fsBtn && !fsBtn.disabled) {
-        fsBtn.click();
-        await new Promise((r) => setTimeout(r, 250));
-        if (document.fullscreenElement) {
-          return;
-        }
-      }
-
-      const appEl = document.querySelector('ytd-app') || document.documentElement;
-      if (appEl && typeof appEl.requestFullscreen === 'function') {
+      if (playerEl && typeof playerEl.requestFullscreen === 'function') {
         try {
-          await appEl.requestFullscreen();
+          await playerEl.requestFullscreen();
           if (document.fullscreenElement) {
             return;
           }
