@@ -1,0 +1,22 @@
+{
+  "name": "yt-firefox-cast-daemon",
+  "version": "0.1.0",
+  "description": "DIAL/SSDP + YouTube Lounge receiver daemon that bridges commands to Firefox",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "ws": "8.23.0",
+    "yt-cast-receiver": "2.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/ws": "8.18.2",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

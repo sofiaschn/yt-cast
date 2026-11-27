@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>YouTube Local Cast</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      width: 290px;
+      margin: 0;
+      padding: 14px;
+      background: #18181b;
+      color: #f4f4f5;
+      font-size: 13px;
+    }
+    h1 {
+      font-size: 15px;
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+      display: inline-block;
+    }
+    .dot.connected {
+      background: #22c55e;
+    }
+    .card {
+      background: #27272a;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .label {
+      color: #a1a1aa;
+    }
+    label.field {
+      display: block;
+      margin-bottom: 8px;
+    }
+    label.field span {
+      display: block;
+      color: #a1a1aa;
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #3f3f46;
+      background: #18181b;
+      color: #f4f4f5;
+      font-size: 12px;
+    }
+    button {
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    button.secondary {
+      background: #3f3f46;
+    }
+    button.secondary:hover {
+      background: #52525b;
+    }
+    .code {
+      font-family: monospace;
+      font-size: 16px;
+      letter-spacing: 1px;
+      text-align: center;
+      margin-top: 6px;
+      color: #93c5fd;
+    }
+  </style>
+</head>
+<body>
+  <h1>
+    <span id="statusDot" class="dot"></span>
+    YouTube Local Cast
+  </h1>
+
+  <div class="card">
+    <div class="row">
+      <span class="label">Daemon</span>
+      <span id="daemonState">Disconnected</span>
+    </div>
+    <div class="row">
+      <span class="label">Device Name</span>
+      <span id="deviceName">—</span>
+    </div>
+    <div class="row">
+      <span class="label">Connected Apps</span>
+      <span id="senders">None</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <label class="field">
+      <span>Auto-Fullscreen on Cast</span>
+      <select id="autoFullscreen">
+        <option value="player">Player Fullscreen (fallback: Theater Mode)</option>
+        <option value="theater">Theater Mode</option>
+        <option value="off">Off</option>
+      </select>
+    </label>
+
+    <label class="field" style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+      <input id="maxQuality" type="checkbox" style="width:auto;" />
+      <span style="margin:0;color:#f4f4f5;">Always set max video quality</span>
+    </label>
+
+    <label class="field">
+      <span>Daemon WebSocket URL</span>
+      <input id="wsUrl" type="text" placeholder="ws://127.0.0.1:8765" />
+    </label>
+
+    <button id="saveBtn">Save Settings</button>
+  </div>
+
+  <div class="card">
+    <button id="pairBtn" class="secondary">Get Manual TV Pairing Code</button>
+    <div id="pairingCode" class="code"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
