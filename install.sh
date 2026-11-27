@@ -76,8 +76,20 @@ while [[ $# -gt 0 ]]; do
 done
 
 find_firefox_profile() {
-  local ff_dir="$HOME/.mozilla/firefox"
-  if [[ ! -d "$ff_dir" ]]; then
+  local candidates=(
+    "$HOME/.mozilla/firefox"
+    "${XDG_CONFIG_HOME:-$HOME/.config}/mozilla/firefox"
+    "$HOME/snap/firefox/common/.mozilla/firefox"
+    "$HOME/.var/app/org.mozilla.firefox/.mozilla/firefox"
+  )
+  local ff_dir=""
+  for dir in "${candidates[@]}"; do
+    if [[ -d "$dir" ]]; then
+      ff_dir="$dir"
+      break
+    fi
+  done
+  if [[ -z "$ff_dir" ]]; then
     return 1
   fi
   local profile=""
