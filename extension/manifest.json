@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "YouTube Local Cast",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Control normal desktop YouTube from the YouTube mobile app via a local DIAL/Lounge daemon.",
   "browser_specific_settings": {
     "gecko": {

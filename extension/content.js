@@ -314,10 +314,19 @@
     }
   }
 
+  let keepFullscreenUntil = 0;
+  let userExitedFullscreen = false;
+
   function isPlayerFullscreen() {
     const fsEl = document.fullscreenElement;
     if (!fsEl) return false;
     return fsEl.id === 'movie_player' || fsEl.classList.contains('html5-video-player');
+  }
+
+  function exitPlayerFullscreenByUser() {
+    userExitedFullscreen = true;
+    keepFullscreenUntil = 0;
+    document.exitFullscreen().catch(() => {});
   }
 
   // Ensure clicking the fullscreen button, double-clicking the video, or pressing 'f'
@@ -330,7 +339,7 @@
       if (target && typeof target.closest === 'function' && target.closest('.ytp-fullscreen-button')) {
         e.stopImmediatePropagation();
         e.preventDefault();
-        document.exitFullscreen().catch(() => {});
+        exitPlayerFullscreenByUser();
       }
     },
     true
@@ -346,7 +355,7 @@
       }
       e.stopImmediatePropagation();
       e.preventDefault();
-      document.exitFullscreen().catch(() => {});
+      exitPlayerFullscreenByUser();
     },
     true
   );
@@ -354,6 +363,11 @@
   document.addEventListener(
     'keydown',
     (e) => {
+      if (e.key === 'Escape') {
+        userExitedFullscreen = true;
+        keepFullscreenUntil = 0;
+        return;
+      }
       if (!isPlayerFullscreen()) return;
       if (e.key !== 'f' && e.key !== 'F') return;
       if (e.ctrlKey || e.altKey || e.metaKey) return;
@@ -363,10 +377,27 @@
       }
       e.stopImmediatePropagation();
       e.preventDefault();
-      document.exitFullscreen().catch(() => {});
+      exitPlayerFullscreenByUser();
     },
     true
   );
+
+  // If YouTube's initial page hydration re-parents #movie_player and kicks it out of
+  // fullscreen within a few seconds of a cast play, re-apply fullscreen automatically.
+  document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement || userExitedFullscreen) return;
+    if (Date.now() > keepFullscreenUntil) return;
+    setTimeout(() => {
+      if (document.fullscreenElement || userExitedFullscreen) return;
+      if (Date.now() > keepFullscreenUntil) return;
+      const playerEl =
+        document.querySelector('#movie_player') ||
+        document.querySelector('.html5-video-player');
+      if (playerEl && typeof playerEl.requestFullscreen === 'function') {
+        playerEl.requestFullscreen().catch(() => {});
+      }
+    }, 150);
+  });
 
   async function tryAutoFullscreen(mode) {
     if (mode === 'off') return;
@@ -376,10 +407,13 @@
       return;
     }
 
+    userExitedFullscreen = false;
+    keepFullscreenUntil = Date.now() + 4500;
+
     // mode === 'player': fullscreen #movie_player directly so the video + controls fill
     // the entire screen (not the surrounding YouTube page).
     for (let attempt = 0; attempt < 6; attempt++) {
-      if (document.fullscreenElement) {
+      if (userExitedFullscreen || document.fullscreenElement) {
         return;
       }
 
@@ -402,7 +436,7 @@
     }
 
     // Fallback if Firefox blocked untrusted fullscreen (full-screen-api.allow-trusted-requests-only=true)
-    if (!document.fullscreenElement) {
+    if (!document.fullscreenElement && !userExitedFullscreen) {
       ensureTheaterMode();
     }
   }
